@@ -32,34 +32,34 @@ from util import (
 _log = logging.getLogger('wayo_log')
 
 
-async def gr_login(asession, cookie_length):
-    # gr.py header
-    hidden_inputs = (await asession.get('http://www.golden-road.net/index.php?action=login')).html.find(
-        'form#guest_form > input[type=hidden]'
-    )
+# async def gr_login(asession, cookie_length):
+#     # gr.py header
+#     hidden_inputs = (await asession.get('http://www.golden-road.net/index.php?action=login')).html.find(
+#         'form#guest_form > input[type=hidden]'
+#     )
 
-    if not hidden_inputs:
-        raise RuntimeError('G-R.net login unsuccessful, try again later.')
+#     if not hidden_inputs:
+#         raise RuntimeError('G-R.net login unsuccessful, try again later.')
 
-    session_var = hidden_inputs[-1].attrs['name']
-    session_id = hidden_inputs[-1].attrs['value']
+#     session_var = hidden_inputs[-1].attrs['name']
+#     session_id = hidden_inputs[-1].attrs['value']
 
-    # local_time = datetime.now()
-    try:
-        await asession.post(
-            'http://www.golden-road.net/index.php?action=login2',
-            data={
-                'user': 'Wayoshi',
-                'passwrd': GR_PW,
-                'cookielength': cookie_length,
-                'hash_passwrd': '',
-                session_var: session_id,
-            },
-        )
-    except:
-        raise RuntimeError('G-R.net login unsuccessful, try again later.')
+#     # local_time = datetime.now()
+#     try:
+#         await asession.post(
+#             'http://www.golden-road.net/index.php?action=login2',
+#             data={
+#                 'user': 'Wayoshi',
+#                 'passwrd': GR_PW,
+#                 'cookielength': cookie_length,
+#                 'hash_passwrd': '',
+#                 session_var: session_id,
+#             },
+#         )
+#     except:
+#         raise RuntimeError('G-R.net login unsuccessful, try again later.')
 
-    return session_var, session_id
+#     return session_var, session_id
 
 
 def et_offset(css_date):
@@ -77,41 +77,41 @@ def et_offset(css_date):
         day for week in monthcal for day in week if day.weekday() == calendar.SUNDAY and day.month == css_date.month
     ][int(css_date.month == 3)]
 
-    return 4 + (ge if css_date.month == 3 else lt)(css_date, crossover)
+    return 4 + (lt if css_date.month == 3 else ge)(css_date, crossover)
 
 
-async def get_gr_css(asession):
-    # gr.py get_pms infinitely
-    p = list()
-    for i in itertools.count(0):
-        pm_html = (
-            await asession.get('http://www.golden-road.net/index.php?action=pm;f=inbox;sort=date;desc;start=' + str(i * 15))
-        ).html
-        pms = pm_html.find('div.clear')
-        for pm in pms:
-            username = pm.find('h4 > a', first=True).text
+# async def get_gr_css(asession):
+#     # gr.py get_pms infinitely
+#     p = list()
+#     for i in itertools.count(0):
+#         pm_html = (
+#             await asession.get('http://www.golden-road.net/index.php?action=pm;f=inbox;sort=date;desc;start=' + str(i * 15))
+#         ).html
+#         pms = pm_html.find('div.clear')
+#         for pm in pms:
+#             username = pm.find('h4 > a', first=True).text
 
-            ts_str = re.search(
-                r'((Today|Yesterday) at|\w+ \d{2}, \d{4},) \d{2}:\d{2}:\d{2} [AP]M',
-                pm.find('span.smalltext', first=True).text,
-            ).group()
-            timestamp = datetime.strptime(
-                ts_str,
-                (
-                    'Today at'
-                    if ts_str.startswith('Today')
-                    else ('Yesterday at' if ts_str.startswith('Yesterday') else '%B %d, %Y,')
-                )
-                + ' %I:%M:%S %p',
-            )
+#             ts_str = re.search(
+#                 r'((Today|Yesterday) at|\w+ \d{2}, \d{4},) \d{2}:\d{2}:\d{2} [AP]M',
+#                 pm.find('span.smalltext', first=True).text,
+#             ).group()
+#             timestamp = datetime.strptime(
+#                 ts_str,
+#                 (
+#                     'Today at'
+#                     if ts_str.startswith('Today')
+#                     else ('Yesterday at' if ts_str.startswith('Yesterday') else '%B %d, %Y,')
+#                 )
+#                 + ' %I:%M:%S %p',
+#             )
 
-            if ts_str.startswith('Today'):
-                timestamp = datetime.combine(date.today(), timestamp.time())
-            elif ts_str.startswith('Yesterday'):
-                timestamp = datetime.combine(date.today() - timedelta(1), timestamp.time())
+#             if ts_str.startswith('Today'):
+#                 timestamp = datetime.combine(date.today(), timestamp.time())
+#             elif ts_str.startswith('Yesterday'):
+#                 timestamp = datetime.combine(date.today() - timedelta(1), timestamp.time())
 
-            message = pm.find('div.post > div.inner', first=True).text
-            yield (username, timestamp, message)
+#             message = pm.find('div.post > div.inner', first=True).text
+#             yield (username, timestamp, message)
 
 
 def get_message_nums(message):
@@ -134,28 +134,28 @@ async def get_bids(bot, bid_log_channel, cssdate, csshour, cssmin, csssec):
 
     csv_dict = defaultdict(lambda: {'sc1': None, 'sc2': None, 'plinko': None})
 
-    sucess_site = True
+    # success_site = True
 
-    try:
-        # this is very circular/hacky, don't do this!
-        await bot.get_cog('PlayAlong').login()
+    # try:
+    #     # this is very circular/hacky, don't do this!
+    #     await bot.get_cog('PlayAlong').login()
 
-        async for u, ts, m in get_gr_css(bot.asession):
-            if ts >= datetime.combine(cssdate, min_plinko_time):
-                if min_time <= ts.time() <= max_time:
-                    bd = [bid for bid in get_message_nums(m) if bid >= 10000]
-                    if len(bd) >= 2:
-                        csv_dict[u]['sc1'] = bd[0]
-                        csv_dict[u]['sc2'] = bd[1]
-                elif min_plinko_time <= ts.time() < max_plinko_time:
-                    p = [bid for bid in get_message_nums(m)]
-                    if len(bd) == 1 and u in csv_dict:
-                        csv_dict[u]['plinko'] = p[0]
-            else:
-                break
-    except Exception as e:
-        _log.debug(e)
-        success_site = False
+    #     async for u, ts, m in get_gr_css(bot.asession):
+    #         if ts >= datetime.combine(cssdate, min_plinko_time):
+    #             if min_time <= ts.time() <= max_time:
+    #                 bd = [bid for bid in get_message_nums(m) if bid >= 10000]
+    #                 if len(bd) >= 2:
+    #                     csv_dict[u]['sc1'] = bd[0]
+    #                     csv_dict[u]['sc2'] = bd[1]
+    #             elif min_plinko_time <= ts.time() < max_plinko_time:
+    #                 p = [bid for bid in get_message_nums(m)]
+    #                 if len(bd) == 1 and u in csv_dict:
+    #                     csv_dict[u]['plinko'] = p[0]
+    #         else:
+    #             break
+    # except Exception as e:
+    #     _log.debug(e)
+    #     success_site = False
 
     # oldest first with after provided
     async for message in bid_log_channel.history(
@@ -183,7 +183,7 @@ async def get_bids(bot, bid_log_channel, cssdate, csshour, cssmin, csssec):
 
     csv_dict = {k: v for k, v in csv_dict.items() if v['sc1']}
 
-    return (csv_dict, max_time, success_site)
+    return (csv_dict, max_time)
 
 
 def bid_text(num):
@@ -272,7 +272,7 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
         self.cssbids = None
         self.bid_info = None
         self.cutoff_time = None
-        self.success_site = None
+        # self.success_site = None
 
         self.csslive.add_check(self.csslive_check)
         self.stop_live.add_check(self.csslive_check)
@@ -373,7 +373,7 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
     ):
         now_utc = datetime.now(UTC)
 
-        cssbids, self.cutoff_time, self.success_site = await get_bids(
+        cssbids, self.cutoff_time = await get_bids(
             self.bot,
             self._bid_log_channel,
             (
@@ -396,15 +396,12 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
 
         self.cssbids = css
         self.bid_info = (bid1, bid2, arp1, arp2, csstime)
-        return self.cssbids, self.cutoff_time, self.success_site
+        return self.cssbids, self.cutoff_time
 
     @css.command(name='live', aliases=['l'])
     @app_commands.guilds(314598609591074816)
     @app_commands.default_permissions(kick_members=True)
     @app_commands.guild_only()
-    @app_commands.describe(
-        hour='24-hour format. For primetime, most shows would thus be hour 20.',
-    )
     @commands.max_concurrency(1)
     @commands.has_any_role('Moderator', 'Admin', 'Moderator-Alumnus')
     async def csslive(
@@ -433,17 +430,22 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
         ttable.set_precision(2)
 
         async with ctx.typing():
-            if not (self.cssbids and self.bid_info == tuple(ctx.args[2:]) and self.success_site):
+            r = None
+            if not (self.cssbids and self.bid_info == tuple(ctx.args[2:])):
                 try:
                     r = await self._get_bids(bid1, bid2, arp1, arp2, csstime=csstime)
                     if not r:
                         return
                 except Exception as e:
-                    pass
+                    _log.debug(e)
+                    return
             else:
-                r = self.cssbids, self.cutoff_time, self.success_site
+                r = self.cssbids, self.cutoff_time
 
-            cssbids, cutoff_time, success_site = r
+            if r:
+                cssbids, cutoff_time = r
+            else:
+                return
 
             cssbid_items = list(cssbids.items())
             rows = [
@@ -453,8 +455,8 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
             ttable.add_rows(rows, header=False)
 
             # await ctx.channel.purge(limit=None, before=ctx.message, check=lambda m : not m.pinned)
-            extra_m0 = '\n\nDisclaimer: Could not get site bids.'
-            m0 = await ctx.send(f"Today's cutoff time is `{cutoff_time:%H:%M:%S}`.{extra_m0}")
+            # extra_m0 = '' if success_site else '\n\nDisclaimer: Could not get site bids.'
+            m0 = await ctx.send(f"Today's cutoff time is `{cutoff_time:%H:%M:%S}`.")
 
             raw_tdraw = ttable.draw().split('\n')
             split_index = (MAX_MES_SIZE - 6) // (len(raw_tdraw[0]) + 1)  # two ``` for code block bookends
@@ -541,54 +543,54 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
         async with self.lock:
             self.stop_csslive = False
 
-    @css.command(name='post', with_app_command=False)
-    @commands.max_concurrency(1)
-    @commands.is_owner()
-    @commands.dm_only()
-    async def css_post(self, ctx):
-        if self.cssbids:
-            ttable_post = texttable.Texttable(max_width=0)
-            ttable_post.header(
-                [
-                    'PLAYER',
-                    'SC1 BID',
-                    'SC1DIFF',
-                    'SC2 BID',
-                    'SC2DIFF',
-                    'TOTDIFF',
-                    'POINTS',
-                ]
-            )
-            ttable_post.set_cols_align(['l', 'r', 'r', 'r', 'r', 'r', 'r'])
-            ttable_post.set_cols_dtype(['t'] * 6 + ['f'])
-            ttable_post.set_precision(2)
+    # @css.command(name='post', with_app_command=False)
+    # @commands.max_concurrency(1)
+    # @commands.is_owner()
+    # @commands.dm_only()
+    # async def css_post(self, ctx):
+    #     if self.cssbids:
+    #         ttable_post = texttable.Texttable(max_width=0)
+    #         ttable_post.header(
+    #             [
+    #                 'PLAYER',
+    #                 'SC1 BID',
+    #                 'SC1DIFF',
+    #                 'SC2 BID',
+    #                 'SC2DIFF',
+    #                 'TOTDIFF',
+    #                 'POINTS',
+    #             ]
+    #         )
+    #         ttable_post.set_cols_align(['l', 'r', 'r', 'r', 'r', 'r', 'r'])
+    #         ttable_post.set_cols_dtype(['t'] * 6 + ['f'])
+    #         ttable_post.set_precision(2)
 
-            rows = [
-                construct_csslive_line(player, *self.bid_info[2:4], *bids.values()) for player, bids in self.cssbids.items()
-            ]
+    #         rows = [
+    #             construct_csslive_line(player, *self.bid_info[2:4], *bids.values()) for player, bids in self.cssbids.items()
+    #         ]
 
-            # points descending then case-insensitive name
-            ttable_post.add_rows(sorted(rows, key=lambda r: (-r[-1], r[0].lower())), header=False)
+    #         # points descending then case-insensitive name
+    #         ttable_post.add_rows(sorted(rows, key=lambda r: (-r[-1], r[0].lower())), header=False)
 
-            r = None
-            try:
-                await self.login()
-                r = await self.bot.asession.post(
-                    'http://www.golden-road.net/index.php?action=post2;start=0;board=13',
-                    data={
-                        'subject': f'CSS Raw Results for {date.today():%m/%d/%Y}',
-                        'message': f'[code]{ttable_post.draw()}[/code]',
-                        self.session_var: self.session_id,
-                    },
-                )
-                await ctx.message.add_reaction('✅')
-            except Exception as e:
-                await ctx.send(e)
-            finally:
-                if r:
-                    await ctx.send(r.content)
-        else:
-            await ctx.send('`No bids found, run "css live" (or if Wayoshi, "css get_bids").`')
+    #         r = None
+    #         try:
+    #             await self.login()
+    #             r = await self.bot.asession.post(
+    #                 'http://www.golden-road.net/index.php?action=post2;start=0;board=13',
+    #                 data={
+    #                     'subject': f'CSS Raw Results for {date.today():%m/%d/%Y}',
+    #                     'message': f'[code]{ttable_post.draw()}[/code]',
+    #                     self.session_var: self.session_id,
+    #                 },
+    #             )
+    #             await ctx.message.add_reaction('✅')
+    #         except Exception as e:
+    #             await ctx.send(e)
+    #         finally:
+    #             if r:
+    #                 await ctx.send(r.content)
+    #     else:
+    #         await ctx.send('`No bids found, run "css live" (or if Wayoshi, "css get_bids").`')
 
     @css.command(name='download', with_app_command=False, hidden=True)
     @commands.max_concurrency(1)
@@ -689,19 +691,19 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
     async def csslive_check(self, ctx):
         return ctx.channel == self._csslive_channel
 
-    async def login(self):
-        if not self.logged_in:
-            self.session_var, self.session_id = await gr_login(self.bot.asession, self.cookie_length)
-            self.logged_in = True
-            self.bot.SCHEDULER.add_job(
-                self.reset_login,
-                'date',
-                run_date=datetime.now(tz=SCHEDULER_TZ) + timedelta(minutes=self.cookie_length),
-            )
+    # async def login(self):
+    #     if not self.logged_in:
+    #         self.session_var, self.session_id = await gr_login(self.bot.asession, self.cookie_length)
+    #         self.logged_in = True
+    #         self.bot.SCHEDULER.add_job(
+    #             self.reset_login,
+    #             'date',
+    #             run_date=datetime.now(tz=SCHEDULER_TZ) + timedelta(minutes=self.cookie_length),
+    #         )
 
-    async def reset_login(self):
-        async with self.lock:
-            self.logged_in = False
+    # async def reset_login(self):
+    #     async with self.lock:
+    #         self.logged_in = False
 
     @commands.hybrid_group(aliases=['f'], case_insensitive=True)
     async def fpg(self, ctx):
@@ -787,4 +789,15 @@ class PlayAlongCog(commands.Cog, name='PlayAlong'):
 
 
 async def setup(bot):
-    await bot.add_cog(PlayAlongCog(bot))
+    p = PlayAlongCog(bot)
+
+    if _log.getEffectiveLevel() != logging.DEBUG:
+        bot.SCHEDULER.add_job(
+            p._get_bidders,
+            trigger='cron',
+            day_of_week='mon-fri',
+            hour='11',
+            minute='50',
+        )
+
+    await bot.add_cog(p)

@@ -1,16 +1,21 @@
 import asyncio
 import csv
+import hashlib
 import logging
 import os
 import re
 import string
+from ast import literal_eval
 from io import StringIO
 from typing import *
+from urllib.parse import quote_plus
 
+from grab import Grab
 from humanize import ordinal
 from more_itertools import value_chain
 import polars as pl
 import polars.selectors as cs
+from requests_html import HTML
 
 from dropboxwayo import dropboxwayo
 from util_expr import (
@@ -39,19 +44,49 @@ def _extract_trs(tables, *idxs):
     return value_chain(*[tr[1:] for tr in trs])
 
 
+def _solve_pow(nonce, char, length):
+    prefix = char * length
+    for postfix in range(1, 1_000_000):
+        stri = nonce + str(postfix)
+        encoded_hash = hashlib.sha256(stri.encode()).hexdigest()
+        if encoded_hash.startswith(prefix):
+            return postfix, encoded_hash
+
+
 class CompendiumDownloader:
-    def __init__(self, asession):
-        self.asession = asession
+    def __init__(self):
+        self.browser = Grab()
 
-    async def _get_tables(self, page_suffix: int | str):
-        page = await self.asession.get(f'https://buyavowel.boards.net/page/compendium{page_suffix}')
-
-        if page.status_code != 200:
-            raise ValueError(
-                f'Could not find webpage on my end for page "{page_suffix}". Getting status code {page.status_code}.'
+    def update_pow_cookie(self):
+        response = self.browser.go('https://buyavowel.boards.net')
+        if response.code == 202:
+            pow_c = literal_eval(
+                re.sub(
+                    r'^\s+(\w+):',
+                    r"'\1':",
+                    re.search(r'window\.POW_CHALLENGE_DATA=(.+?);', response.unicode_body(), re.S).group(1),
+                    flags=re.M,
+                )
             )
 
-        tables = page.html.find('div.widget-content.content > table > tbody')
+            u, c = _solve_pow(
+                pow_c['challenge_nonce'] + pow_c['issued_at'], pow_c['difficulty_char'], int(pow_c['difficulty'])
+            )
+
+            self.browser.cookies.set(
+                'pow_bypass',
+                f"{pow_c['challenge_nonce']}|{pow_c['issued_at']}|{u}|{c}|{pow_c['challenge_hmac']}",
+                domain=pow_c['cookie_domain'],
+            )
+        elif response.code != 200:
+            raise ValueError(f'HTTP response code {response.code}')
+
+    def _get_tables(self, page_suffix: int | str):
+        response = self.browser.go(f'https://buyavowel.boards.net/page/compendium{page_suffix}')
+        if response.code != 200:
+            raise ValueError(f'HTTP response code {response.code}')
+
+        tables = HTML(html=response.unicode_body()).find('div.widget-content.content > table > tbody')
         if not tables:
             raise ValueError(
                 f'Could not find puzzle HTML table for compendium page "{page_suffix}". I am looking for this HTML element selector: `div.widget-content.content > table > tbody` (a `div` with both the widget-content and content classes, with a `table` as a direct child, which in turn has a `tbody` as a direct child)'
@@ -60,7 +95,7 @@ class CompendiumDownloader:
         return tables
 
     async def dl_page(self, page_suffix: int | str):
-        tables = await self._get_tables(page_suffix)
+        tables = self._get_tables(page_suffix)
 
         match page_suffix:
             case 'primetime':
@@ -146,8 +181,9 @@ class CompendiumDownloader:
                         'B' if uncertain_d and uncertain_s else (('D' if uncertain_d else '') + ('#' if uncertain_s else ''))
                     )
 
-                    round_ = when_used[:2]
-                    round_extra = when_used[2:]
+                    round_idx = 3 if re.fullmatch(r'BR\d', when_used) else 2
+                    round_ = when_used[:round_idx]
+                    round_extra = when_used[round_idx:]
 
                     if '\n' in puzzle:
                         puzzle, answer = puzzle.split('\n')
@@ -189,8 +225,8 @@ class CompendiumDownloader:
 
                 m = re.match(r'(\d{1,2}/\d{1,2}/\d{2})', date_used)
                 m2 = re.match(r'\#(\d+)([AB])', showno)
-                if m and m2:
-                    date_ = m.group()
+                if m2:
+                    date_ = m.group() if m else ''
                     showno, hh = m2.groups()
 
                     round_ = when_used[:2]
@@ -240,9 +276,9 @@ class CompendiumDownloader:
                 m = re.match(r'(\d{1,2}/\d{1,2}/\d{2})', date_used)
                 showno = r[-1].text
                 m2 = re.match(r'#(\d+)([AB]?)', showno)
-                if m and m2:
+                if (True if prime else m) and m2:
                     # date_, showno, hh
-                    start = [m.group()]
+                    start = [m.group() if m else '']
                     start.extend([g for g in m2.groups() if g])
                     cats = []
                     choice = None
@@ -509,6 +545,11 @@ def build_puzzle_search_expr(options):
                     regex = ' '.join(e)
                     f = pl.col(col).str.contains(regex)
                     cd = f'{col} matches "{regex}"'
+                elif len(e) == 1 and e[0].upper() == 'TBA':
+                    if options.time != 'primetime':
+                        raise ValueError('TBA is only valid for primetime.')
+                    f = pl.col('DATE').is_null()
+                    cd = 'DATE is TBA'
                 else:
                     e = transform_str_to_dts(e, options.dateFormat)
                     f, cd = build_date_expression(pl.col(col), e, options.dateFormat)
@@ -812,9 +853,15 @@ def build_choices_search_expr(options):
                 f, cd = build_dt_q_expression(col, dt_q, e)
             case ['DATE' | 'D' as col, *e]:
                 col = COL_NAME_REMAPPING.get(col, col)
-                e = transform_str_to_dts(e, options.dateFormat)
-                f, cd = build_date_expression(pl.col(col), e, options.dateFormat)
-                cd = f'{col} is {cd}'
+                if len(e) == 1 and e[0].upper() == 'TBA':
+                    if options.time != 'primetime':
+                        raise ValueError('TBA is only valid for primetime.')
+                    f = pl.col('DATE').is_null()
+                    cd = 'DATE is TBA'
+                else:
+                    e = transform_str_to_dts(e, options.dateFormat)
+                    f, cd = build_date_expression(pl.col(col), e, options.dateFormat)
+                    cd = f'{col} is {cd}'
             case ['LENGTH' | 'LC' | 'L', *e]:
                 f, cd, _ = build_int_expression(pl.col('PUZZLE').str.extract_all('[A-Z]').list.len(), e)
                 cd = f'length is {cd}'
@@ -1007,9 +1054,15 @@ def gen_sched_expr(words, options):
             f, cd = build_dt_q_expression(col, dt_q, e)
         case ['DATE' | 'D' as col, *e]:
             col = COL_NAME_REMAPPING.get(col, col)
-            e = transform_str_to_dts(e, options.dateFormat)
-            f, cd = build_date_expression(pl.col(col), e, options.dateFormat)
-            cd = f'{col} is {cd}'
+            if len(e) == 1 and e[0].upper() == 'TBA':
+                if options.time != 'primetime':
+                    raise ValueError('TBA is only valid for primetime.')
+                f = pl.col('DATE').is_null()
+                cd = 'DATE is TBA'
+            else:
+                e = transform_str_to_dts(e, options.dateFormat)
+                f, cd = build_date_expression(pl.col(col), e, options.dateFormat)
+                cd = f'{col} is {cd}'
         case ['DATE_STR' | 'DS', lit, 'LITERAL' | 'LIT' | 'L' | 'EXACT' | 'E' as p_q]:
             if options.time == 'primetime':
                 raise ValueError('There are no uncertain dates in prinmetime.')

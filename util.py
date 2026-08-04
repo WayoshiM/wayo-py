@@ -123,7 +123,7 @@ def find_nth(string, substring, n):
 
 def season_portion_str(p: Portion):
     return 'S' + ','.join(
-        s + ('-' if e == '+inf' else '-' + e if e else '') for s, e in re.findall('\[(\d+)(?:,(\d+|\+inf))?[\]\)]', str(p))
+        s + ('-' if e == '+inf' else '-' + e if e else '') for s, e in re.findall(r'\[(\d+)(?:,(\d+|\+inf))?[\]\)]', str(p))
     )
 
 
@@ -381,7 +381,7 @@ def logic_expression(expr: str):
         symexpr = expr.lower()
         for cond in _COND_REPLACEMENTS:
             symexpr = symexpr.replace(*cond)
-        if not re.match('^[a-z\s~&|^()]+$', symexpr):
+        if not re.match(r'^[a-z\s~&|^()]+$', symexpr):
             raise ValueError
         sym = parse_expr(symexpr)
         return str(sym).upper()
@@ -402,7 +402,7 @@ class LogicExpression:
             symexpr = expr.lower()
             for cond in (('not', '~'), ('and', '&'), ('xor', '^'), ('or', '|')):
                 symexpr = symexpr.replace(*cond)
-            if not re.match('^[a-z\s~&|^()]+$', symexpr):
+            if not re.match(r'^[a-z\s~&|^()]+$', symexpr):
                 raise ValueError
             self.sym = parse_expr(symexpr)
             self.expr = str(self.sym).upper()

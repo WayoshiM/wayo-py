@@ -104,6 +104,9 @@ def gen_compendium_submes(df: pl.DataFrame, time: str) -> str:
         if wc:
             q = q.with_columns(wc)
 
+    if 'DATE' in q.collect_schema().names():
+        q = q.with_columns(pl.col('DATE').fill_null(pl.lit('TBA')))
+
     return ppp(q.collect())
 
 
@@ -169,7 +172,7 @@ class CompendiumCog(commands.Cog, name='Compendium'):
         self.bot = bot
         self._debug = _log.getEffectiveLevel() == logging.DEBUG
         self.wc = None
-        self.wcd = CompendiumDownloader(bot.asession)
+        self.wcd = CompendiumDownloader()
 
     async def cog_load(self):
         self.guint_user = await self.bot.fetch_user(688572894036754610)
@@ -210,17 +213,17 @@ class CompendiumCog(commands.Cog, name='Compendium'):
 
     @wheelcompendium.command(aliases=['r'], with_app_command=False)
     @commands.check(compendium_admin_check)
-    async def refresh(self, ctx, pages: commands.Greedy[PAGE_TYPE]):
+    async def refresh(self, ctx, pages: commands.Greedy[PAGE_TYPE], download: bool = True):
         """Redownload compendium data from the given syndicated seasons and update wayo.py's version of the compendium.
+
+        If no pages provided, just does a refresh of what is currently downloaded (for manual edits by Wayoshi).
 
         Primetime also downloads the BR choices and does a sanity check. Same for syndicated if any season > 35.
 
         Only Wayoshi, dftackett, 9821, Kev347, and Thetrismix can currently run this command.
         """
-        if not pages:
-            raise ValueError('Invalid page provided.')
-        elif len(pages) > 5:
-            raise ValueError('Currently, must provide between 1 and 5 pages at a time, for load management purposes.')
+        if len(pages) > 5:
+            raise ValueError('Currently, must provide between 0 and 5 pages at a time, for load management purposes.')
 
         await ctx.message.add_reaction('🚧')
         try:
@@ -240,10 +243,13 @@ class CompendiumCog(commands.Cog, name='Compendium'):
                 pages.append('sched50')
                 pages.append('choices50')
 
+            self.wcd.update_pow_cookie()
+
             await asyncio.gather(*(self.wcd.dl_page(p) for p in pages))
             # await ctx.channel.send(str(pages))
+            # if download:
             # for p in pages:
-            #     await self.wcd.dl_page(p)
+            # await self.wcd.dl_page(p)
             # await asyncio.sleep(5)
 
             # primetime page has everything in up, so we fake add these pages after downloading them
@@ -251,7 +257,23 @@ class CompendiumCog(commands.Cog, name='Compendium'):
                 pages.append('choicesprimetime')
                 pages.append('schedprimetime')
 
-            await self.wc.load(pages)
+            if pages:
+                await self.wc.load(pages)
+            else:
+                await self.wc.load(
+                    list(range(1, CURRENT_SEASON + 1))
+                    + [
+                        'primetime',
+                        'kids',
+                        'daytime',
+                        'au',
+                        'gb',
+                        'choicesprimetime',
+                        'schedprimetime',
+                    ]
+                    + [f'choices{s}0' for s in range(4, 6)]
+                    + [f'sched{s}0' for s in range(1, 6)]
+                )
 
             await ctx.message.remove_reaction('🚧', ctx.bot.user)
             if self.wc.sanity_checks:
@@ -721,7 +743,7 @@ class CompendiumCog(commands.Cog, name='Compendium'):
 
         words = [' '.join(w) for w in p.split(' ')]
         if len(words) > 1 and c != 'CROSSWORD':
-            if r == 'BR':
+            if re.fullmatch(r'BR\d?', r):
                 spl = ceil(len(words) / 2)
                 p_str = (' / '.join(words[:spl])) + '\n' + (' / '.join(words[spl:]))
             else:

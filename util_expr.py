@@ -139,7 +139,7 @@ def build_int_expression(base_expr, conds, date_hybrid=False, mult_hybrid=False,
     desc_builder = []
     plural = False
 
-    str_converter = (lambda s: _date_logic_to_str[s] + ' a') if date_hybrid else (lambda s: _number_logic_to_str[s])
+    str_converter = (lambda s: _date_logic_to_str[s]) if date_hybrid else (lambda s: _number_logic_to_str[s])
     num_converter = (lambda n: NUM_TO_MULT[n]) if mult_hybrid else lambda n: n
 
     for c in conds:
@@ -230,7 +230,9 @@ def build_dt_q_expression(col, dt_q, e):
     if special:
         if dt_q == 'MONTH':
             mapping = _month_mapping
-            backmapping = lambda cd: re.sub('([1-9]|1[012])', lambda m: _month_backmapping[int(m.group()) - 1], cd)
+            # 2025-11-03 - naive '([1-9]|1[012])' was matchng more than once in October+ cases.
+            # could have also just done '\d+$', don't think any other digits appear here.
+            backmapping = lambda cd: re.sub('([2-9]|1[012]?)', lambda m: _month_backmapping[int(m.group()) - 1], cd)
         else:
             mapping = _wkday_mapping
             backmapping = lambda cd: re.sub('[0-6]', lambda m: _wkday_backmapping[int(m.group())], cd)
@@ -242,6 +244,12 @@ def build_dt_q_expression(col, dt_q, e):
         backmapping = lambda cd: cd
 
     f, cd, _ = build_int_expression((attrgetter(dt_q.lower())(pl.col(col).dt))(), e, special)
+
+    # 2025-11-03 - hacky-ish way to correct some awkward grammar
+    if dt_q == 'MONTH' and 'on' in cd:
+        num = re.search(r'\d+', cd).group(0)
+        cd = cd.replace(num, '').replace('on', num).strip()
+
     cd = f'{dt_q} of DATE is ' + backmapping(cd)
     return f, cd
 

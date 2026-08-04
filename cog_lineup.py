@@ -363,7 +363,7 @@ class MostPlayedFlags(TimeFlags):
 
 
 class LastPlayedFlags(commands.FlagConverter, delimiter='=', case_insensitive=True):
-    sortBy: sortStr = commands.flag(aliases=['sort'], default='date')
+    sortBy: sortStr = commands.flag(aliases=['sort'], default='prod')
     asOf: dayProdStr = None
     pgFlag: flag3str = commands.flag(aliases=['flag', 'f'], default=None)
     activeOnly: bool = commands.flag(aliases=['active'], default=True)
@@ -542,10 +542,9 @@ class LineupCog(commands.Cog, name='TPIRLineups'):
                     for pg, pn, f in zip(pgs, playing_names, options.pgFlags)
                 ]
             else:
-                back_year = (date.today().year - 50) % 100
                 pgps = [
                     PGPlaying(
-                        f"Back to '{back_year}" if pg == PG.BackToXX else pg.sheetName,
+                        f"Back to '{(date.today().year - 50) % 100}" if pg == PG.BackToXX else pg.sheetName,
                         2 ** PLAYING_FLAGS_SINGLE.index(f) if f != '0' else 0,
                         pg=pg,
                     )
@@ -1838,7 +1837,7 @@ class LineupCog(commands.Cog, name='TPIRLineups'):
 
         If pgFlag is provided, must be exactly one character (see !flags for more info).
 
-        Results are listed in sorted airdate order. If sortBy is prod, sort by production number instead.
+        Results are listed in PRODUCTION order, descending. If sortBy is date, sort by date descending instead.
 
         If you try to go back too far on a game, it will cap at the game's premiere."""
 

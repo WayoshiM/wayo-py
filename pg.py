@@ -80,7 +80,7 @@ class PG(enum.Enum):
         'Cliffy',
         'Clif',
     )
-    ClockGame = ('Clock Game', ((1, SI.inf),), 'Clock', 'Clocky', 'Cloc')
+    ClockGame = ('Clock Game', ((1, SI.inf),), 'Clock', 'Clocky', 'Cloc', 'Clck')
     ComingOrGoing = ('Coming or Going', ((32, SI.inf),), 'CoG', 'Coggy')
     CoverUp = ('Cover Up', ((22, SI.inf),), 'Cover', 'COVR', 'CU')
     CreditCard = ('Credit Card', ((16, 37),), 'Credit')
@@ -106,7 +106,7 @@ class PG(enum.Enum):
     DoubleCross = ('Double Cross', ((40, SI.inf),), 'Cross', 'Cros', 'DX')
     DoubleDigits = ('Double Digits', ((1,),), 'DD', 'Digits')
     DoublePrices = ('Double Prices', ((1, SI.inf),), 'DP', 'Double')
-    EazyAz123 = ('Eazy az 1 2 3', ((24, SI.inf),), 'Eazy az 123', 'Eazy', 'Easy', '123')
+    EazyAz123 = ('Eazy az 1 2 3', ((24, 53),), 'Eazy az 123', 'Eazy', 'Easy', '123')
     FinishLine = ('Finish Line', ((6, 7),), 'Finish')
     FivePriceTags = (
         '5 Price Tags',
@@ -240,10 +240,10 @@ class PG(enum.Enum):
     RaceGame = ('Race Game', ((2, SI.inf),), 'Race', 'Racey')
     RangeGame = ('Range Game', ((1, SI.inf),), 'Range', 'Rangey', 'Rang')
     RatRace = ('Rat Race', ((38, SI.inf),), 'Rat', 'Ratty')
-    SafeCrackers = ('Safe Crackers', ((4, SI.inf),), 'Safe', 'Safey')
+    SafeCrackers = ('Safe Crackers', ((4, 53),), 'Safe', 'Safey')
     SecretX = ('Secret "X"', ((6, SI.inf),), 'X', '"X"', 'Secret')
     ShellGame = ('Shell Game', ((2, SI.inf),), 'Shell', 'Shelly', 'Shel')
-    ShoppingSpree = ('Shopping Spree', ((24, SI.inf),), 'Spree', 'Spre')
+    ShoppingSpree = ('Shopping Spree', ((24, 53),), 'Spree', 'Spre')
     ShowerGame = ('Shower Game', ((7,),), 'Shower')
     SideBySide = ('Side by Side', ((22, SI.inf),), 'Side', 'Sidey', 'SbS')
     SmashForCash = (
@@ -290,7 +290,7 @@ class PG(enum.Enum):
     TimeIsMoney = ('Time I$ M\u00f8ney', ((43, SI.inf),), 'Time', 'TiM')
     ToThePenny = ('To The Penny', ((50, SI.inf),), 'Penny', 'Peny', 'TTP')
     TraderBob = ('Trader Bob', ((8, 14),), 'Trader', 'Trade', 'Tradey')
-    TriplePlay = ('Triple Play', ((29, SI.inf),), 'Triple', 'TP')
+    TriplePlay = ('Triple Play', ((29, 53),), 'Triple', 'TP')
     TwoForThePriceOfOne = (
         '2 for the Price of 1',
         ((18, SI.inf),),

@@ -107,22 +107,24 @@ class PlutoCog(commands.Cog, name='TVChannels'):
         try:
             # print(r.content.decode('utf-16'))
             j = r.json()
-            return sorted(
-                [
-                    (jj['index'], datetime.fromtimestamp(jj['Media'][0]['beginsAt']))
-                    for jj in j['MediaContainer']['Metadata']
-                    if 'index' in jj and 'Media' in jj
-                ],
-                key=itemgetter(1),
-            )
+
+            jjj = [
+                (jj['index'], [datetime.fromtimestamp(x['beginsAt']) for x in jj['Media']])
+                for jj in j['MediaContainer']['Metadata']
+                if 'index' in jj and 'Media' in jj
+            ]
+
+            # inefficient unpacking but whatever
+            jjjj = []
+            for i, dts in jjj:
+                for dt in dts:
+                    jjjj.append((i, dt))
+
+            return sorted(jjjj, key=itemgetter(1))
         except:
             return None
 
     @commands.hybrid_command(aliases=['plexsched', 'plex_schedule', 'plex_sched', 'ps'])
-    @app_commands.describe(
-        timezone='Time zone to render schedule in. Default US/Eastern. Any standard tz database value can be used.',
-    )
-    @app_commands.autocomplete(timezone=tz_autocomplete)
     async def plexschedule(self, ctx, *, options: PlexScheduleFlags):
         """Fetches listings for Plex's Barker channel, in the given time zone.
 
@@ -200,10 +202,6 @@ class PlutoCog(commands.Cog, name='TVChannels'):
     #         await ctx.send("`Couldn't find channel in listings.`")
 
     @commands.hybrid_command(aliases=['rokusched', 'roku_schedule', 'roku_sched', 'rs'])
-    @app_commands.describe(
-        timezone='Time zone to render schedule in. Default US/Eastern. Any standard tz database value can be used.',
-    )
-    @app_commands.autocomplete(timezone=tz_autocomplete)
     async def rokuschedule(self, ctx, *, options: ScheduleFlags):
         """Fetches listings for Roku's Barker channel for the next 3-4 hours, listed in the given time zone.
 
@@ -225,10 +223,6 @@ class PlutoCog(commands.Cog, name='TVChannels'):
             await ctx.send("`Couldn't find listings.`")
 
     @commands.hybrid_command(aliases=['samsungsched', 'samsung_schedule', 'samsung_sched', 'ss'])
-    @app_commands.describe(
-        timezone='Time zone to render schedule in. Default US/Eastern. Any standard tz database value can be used.',
-    )
-    @app_commands.autocomplete(timezone=tz_autocomplete)
     async def samsungschedule(self, ctx, *, options: ScheduleFlags):
         """Fetches listings for Samsung TV Plus's Barker channel, listed in the given time zone.
 

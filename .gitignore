@@ -16,3 +16,4 @@ price_images/*
 joke_sounds/*
 *playground*
 .vscode/launch.json
+*.js

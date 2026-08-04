@@ -99,11 +99,14 @@ class WayoPyBot(commands.Bot):
         # 2025-05-29 - HTTP 406 came back (only used for compendium downloading),
         # even on debug side. Switched to a new library and took the opportunity
         # to merge all bot web scraping into one.
+
+        # 2026-07-19 - HTTP 406 back regardless, different workaround now (limited).
+        # see util_compendium.py
         self.asession = httpx_html.AsyncHTMLSession()  # verify=False is a potential future quick fix
 
-        r = await self.asession.get('https://www.eyeoncbs.com/getFile/182768')
-        _log.debug(r.status_code)
-        _log.debug(r.headers)
+        # r = await self.asession.get('https://www.eyeoncbs.com/getFile/182768')
+        # _log.debug(r.status_code)
+        # _log.debug(r.headers)
 
         self.SCHEDULER = AsyncIOScheduler(timezone=SCHEDULER_TZ)
         self.SCHEDULER.start()

@@ -178,16 +178,16 @@ class WheelCompendium:
                 df = (
                     (
                         self.dfs['syndicated']
-                        .filter(f, RD='BR')
+                        .filter(f, pl.col('RD').cast(str).str.find(r'BR\d?').is_not_null())
                         .select('S', 'DATE', 'EP', 'E/S', 'PUZZLE', 'CATEGORY', '_lc')
-                        .join(cdf, on='DATE', how='outer')
+                        .join(cdf, on='EP', how='outer')
                     )
                     if k == 'syndicated'
                     else (
                         self.dfs['primetime']
                         .filter(RD='BR')
                         .select('DATE', 'EP', 'HH', 'PUZZLE', 'CATEGORY', '_lc')
-                        .join(cdf, on=['DATE', 'HH'], how='outer')
+                        .join(cdf, on=['EP', 'HH'], how='outer')
                     )
                 )
 
@@ -198,7 +198,7 @@ class WheelCompendium:
                         + str(missing.get_column('EP').to_list())
                     )
                 missing = df.filter(pl.col('S' if k == 'syndicated' else 'EP').is_null()).collect()
-                if missing.height:
+                if missing.height and k == 'syndicated':
                     self.sanity_checks.add(
                         f'The following DATES have BRs in "BR choices" but not in "{k}" (double-check HTML formatting): '
                         + str(missing.get_column('DATE').to_list())
@@ -349,7 +349,8 @@ class WheelCompendium:
             if is_syn or season == 'primetime':
                 # sanity checks
                 date_one_to_one = (
-                    df.group_by('DATE', maintain_order=True)
+                    df.filter(pl.col('DATE').is_not_null())
+                    .group_by('DATE', maintain_order=True)
                     .agg(pl.col('EP').unique())
                     .filter(pl.col('EP').list.len() > 1)
                     .collect()

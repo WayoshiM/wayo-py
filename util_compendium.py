@@ -191,7 +191,7 @@ class CompendiumDownloader:
                         'B' if uncertain_d and uncertain_s else (('D' if uncertain_d else '') + ('#' if uncertain_s else ''))
                     )
 
-                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]+)', when_used)
+                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]*)', when_used)
                     if not m3:
                         raise ValueError(f'Improper round string for `{date_used}`: `{when_used}`')
 
@@ -241,7 +241,7 @@ class CompendiumDownloader:
                     date_ = m.group() if m else ''
                     showno, hh = m2.groups()
 
-                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]+)', when_used)
+                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]*)', when_used)
                     if not m3:
                         raise ValueError(f'Improper round string for `{date_used}`: `{when_used}`')
 

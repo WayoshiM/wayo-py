@@ -260,7 +260,7 @@ def _command_to_fn(command):
     return '-'.join([min(c.aliases, key=len) if c.aliases else c.name for c in commands])
 
 
-async def send_long_mes(ctx, s, *, fn=None, newline_limit=19):
+async def send_long_mes(ctx, s, *, fn=None, newline_limit=19, ext='txt', do_pastebin=True):
     if len(s) < MAX_MES_SIZE - 7 and s.count('\n') <= newline_limit:
         await ctx.send(f'```\n{s}```')
     elif hasattr(ctx, 'filesize_limit') and getsizeof(s) > ctx.filesize_limit:
@@ -277,7 +277,7 @@ async def send_long_mes(ctx, s, *, fn=None, newline_limit=19):
 
         fn = fn or (_command_to_fn(ctx.command) + '_' + datetime.now().isoformat(timespec='seconds'))
 
-        if hasattr(ctx, 'bot'):
+        if do_pastebin and hasattr(ctx, 'bot'):
             # 4/28/22 - pastebin!
             if getsizeof(s) < 10 * 2**20:
                 link = await ctx.bot.do_pastebin(s, fn)
@@ -288,7 +288,7 @@ async def send_long_mes(ctx, s, *, fn=None, newline_limit=19):
         else:
             res = None
 
-        await ctx.send(res, file=discord.File(io.StringIO(s), filename=fn + '.txt'))
+        await ctx.send(res, file=discord.File(io.StringIO(s), filename=f'{fn}.{ext}'))
 
         # if isinstance(ctx.author, discord.Member) and ctx.author.is_on_mobile():
         # 	await ctx.author.send('`Mobile user detected. Sending copy of file, will auto-delete after 5 minutes:`', delete_after=300.)
@@ -359,7 +359,6 @@ from sympy.core.singleton import S
 from sympy.logic.boolalg import And as BAnd
 from sympy.logic.boolalg import Or as BOr
 from sympy.parsing.sympy_parser import parse_expr
-
 
 _COND_REPLACEMENTS = (
     ('not', '~'),

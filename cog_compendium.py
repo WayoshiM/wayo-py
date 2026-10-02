@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import io
 import operator
 import re
 import string
@@ -135,6 +136,10 @@ class SearchFlags(TimeFlags):
     aggregation: str = commands.flag(aliases=['agg'], default='None')
     random: NONNEGATIVE_INT = commands.flag(aliases=['r'], default=0)
     dateFormat: str = commands.flag(aliases=['format'], default='%m/%d/%y')
+
+
+class ExportFlags(TimeFlags):
+    data: Literal['puzzle', 'choices', 'schedule'] = 'puzzle'
 
 
 # class FrequencyFlags(commands.FlagConverter, delimiter='=', case_insensitive=True):
@@ -310,7 +315,7 @@ class CompendiumCog(commands.Cog, name='Compendium'):
         -"PUZZLE", "P": Puzzle frequency list. Simple listing of every puzzle that occurs at least N (default 2) times in the result. N can be supplied just like "by" above.
         -"MULT", "M": Letter multiple table. The number of times a letter was a dud, single, double..., etc. in each puzzle.
 
-        "random" can be specified to output a random sample of the rseulting matching dataset instead off the full one.
+        "random" can be specified to output a random sample of the resulting matching dataset instead off the full one.
 
         The dataset used is specified by the "time" parameter."""
 
@@ -826,7 +831,7 @@ class CompendiumCog(commands.Cog, name='Compendium'):
             def inner_check(m):
                 if m.channel != ctx.channel or (options.singlePlayer and m.author != ctx.author):
                     return False
-                mc = re.sub('‘|’|`', "'", m.content.upper())
+                mc = re.sub('[‘’`]', "'", m.content.upper())
                 if mc == p:
                     return True
                 elif letters:
@@ -877,6 +882,36 @@ class CompendiumCog(commands.Cog, name='Compendium'):
             embed.description = f'```{p_str}\n\n{c} ({d_s}, {r}){bottom_str}\n\nWell look at you!!```'
 
         await m.edit(embed=embed)
+
+    @wheelcompendium.command(aliases=['e'])
+    async def export(self, ctx, *, options: ExportFlags):
+        """
+        Exports the entire specified table (by time / data(set)) into a CSV file.
+
+        True / False fields (is a Prize Puzzle, is a Red Letter, etc.) are truncated to a Y (Yes) or empty to save output size.
+        """
+        if options.data != 'puzzle' and options.time not in ('syndicated', 'primetime'):
+            raise ValueError('Invalid time for this table.')
+
+        df = None
+
+        match options.data:
+            case 'puzzle':
+                df = self.wc.dfs[options.time].drop('_lc')
+            case 'choices':
+                df = self.wc.df_choices[options.time]
+            case 'schedule':
+                df = self.wc.df_sched[options.time]
+            case 'join':
+                df = self.wc.join_cache[f'sched_{options.time}'].drop('_lc')
+
+        if options.data != 'join':
+            s = df.collect().write_csv().replace('""', '').replace('true,', 'Y,').replace('false,', ',')
+            await send_long_mes(ctx, s, ext='csv', do_pastebin=False)
+        else:
+            o = io.StringIO()
+            df.collect().write_csv(o, compression='gzip')
+            await ctx.send(file=discord.File(o, filename=f'wc-e-join.gz'))
 
     @wheelcompendium.command(aliases=['a', 'notes', 'n'])
     async def addendum(self, ctx):

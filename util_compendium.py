@@ -8,7 +8,6 @@ import string
 from ast import literal_eval
 from io import StringIO
 from typing import *
-from urllib.parse import quote_plus
 
 from grab import Grab
 from humanize import ordinal
@@ -44,6 +43,12 @@ def _extract_trs(tables, *idxs):
     return value_chain(*[tr[1:] for tr in trs])
 
 
+# this algorithm does the work Proboards tries to have the browser do in Javascript.
+# See "proof of work challenge": https://en.wikipedia.org/wiki/Proof_of_work
+# The underlying script loops through 1 to 1e7, but with the current static
+# "difficulty' (length) of 3, a solution is consistently found by 1e4.
+
+
 def _solve_pow(nonce, char, length):
     prefix = char * length
     for postfix in range(1, 1_000_000):
@@ -56,6 +61,11 @@ def _solve_pow(nonce, char, length):
 class CompendiumDownloader:
     def __init__(self):
         self.browser = Grab()
+
+    # on code 202, the HTML content is just a script that is a "Proof of work" challenge, to "make sure"
+    # that a browser is accessing the page. This method does the script's work in place of of the browser,
+    # by extracting the relevant parameters, solving the challenge, and setting the cookie showing
+    # the challenge is solved, for future requests.
 
     def update_pow_cookie(self):
         response = self.browser.go('https://buyavowel.boards.net')
@@ -181,9 +191,11 @@ class CompendiumDownloader:
                         'B' if uncertain_d and uncertain_s else (('D' if uncertain_d else '') + ('#' if uncertain_s else ''))
                     )
 
-                    round_idx = 3 if re.fullmatch(r'BR\d', when_used) else 2
-                    round_ = when_used[:round_idx]
-                    round_extra = when_used[round_idx:]
+                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]+)', when_used)
+                    if not m3:
+                        raise ValueError(f'Improper round string for `{date_used}`: `{when_used}`')
+
+                    round_, round_extra = m3.groups()
 
                     if '\n' in puzzle:
                         puzzle, answer = puzzle.split('\n')
@@ -229,8 +241,11 @@ class CompendiumDownloader:
                     date_ = m.group() if m else ''
                     showno, hh = m2.groups()
 
-                    round_ = when_used[:2]
-                    round_extra = when_used[2:]
+                    m3 = re.fullmatch('([A-Z]+\d*)([\*^]+)', when_used)
+                    if not m3:
+                        raise ValueError(f'Improper round string for `{date_used}`: `{when_used}`')
+
+                    round_, round_extra = m3.groups()
 
                     if '\n' in puzzle:
                         puzzle, answer = puzzle.split('\n')

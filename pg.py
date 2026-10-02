@@ -13,7 +13,7 @@ from util2 import SI
 Range = NewType('Range', range)
 SeasonInterval = NewType('SeasonInterval', SI)
 
-CURRENT_SEASON = 54
+CURRENT_SEASON = 55
 
 
 @enum.unique

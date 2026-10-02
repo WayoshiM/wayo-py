@@ -243,7 +243,7 @@ def build_dt_q_expression(col, dt_q, e):
     else:
         backmapping = lambda cd: cd
 
-    f, cd, _ = build_int_expression((attrgetter(dt_q.lower())(pl.col(col).dt))(), e, special)
+    f, cd, _ = build_int_expression((attrgetter(dt_q.lower())(pl.col(col).dt))(), e, date_hybrid=True)
 
     # 2025-11-03 - hacky-ish way to correct some awkward grammar
     if dt_q == 'MONTH' and 'on' in cd:

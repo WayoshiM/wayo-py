@@ -1,9 +1,3 @@
-# putty root@45.77.158.30 -pw ')Q2wdNM}g(vGTMG]'
-# immortal -d wayo-py -l log.log ../wayo-py-python/bin/python wayo.py
-# immortalctl to get PID name, then immortalctl stop PID, overwrite files, start PID
-# can also immortalctl halt PID to remove task entirely
-# wayo-py-python/bin/pip install -r wayo-py/requirements.txt --upgrade
-
 import asyncio
 import re
 import sys
@@ -261,14 +255,16 @@ async def ready_time(ctx):
 
 @WB.command(hidden=True)
 @commands.is_owner()
-@commands.dm_only()
 async def delete_messages_after(ctx, message: commands.MessageConverter):
     await ctx.message.add_reaction('🚧')
     try:
         messages = [mes async for mes in message.channel.history(after=message)]
         for m in messages:
-            await m.delete()
-            await asyncio.sleep(2)
+            try:
+                await m.delete()
+                await asyncio.sleep(2)
+            except:
+                pass
         await ctx.message.add_reaction('✅')
     except Exception as e:
         await ctx.message.add_reaction('❌')

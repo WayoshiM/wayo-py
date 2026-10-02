@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import re
 from datetime import *
 from typing import Literal
@@ -10,7 +11,9 @@ from dateutil.parser import isoparse
 from discord import app_commands
 from discord.ext import commands
 
-from util import tz_autocomplete, send_long_mes, NONNEGATIVE_INT, POSITIVE_INT
+from util import tz_autocomplete, send_long_mes, NONNEGATIVE_INT, POSITIVE_INT, SCHEDULER_TZ
+
+_log = logging.getLogger('wayo_log')
 
 _CHANNEL_MAPPING = {
     'barker': 1025,
@@ -35,9 +38,13 @@ class PlutoScheduleFlags(ScheduleFlags):
     channel: cm_str = commands.flag(aliases=['c', 'ch'], default='barker')
 
 
-class PlexScheduleFlags(ScheduleFlags):
+class ListControlFlags(commands.FlagConverter, delimiter='=', case_insensitive=True):
     limit: NONNEGATIVE_INT = commands.flag(aliases=['l'], default=15)
-    offset: POSITIVE_INT = commands.flag(aliases=['o'], default=0)
+    offset: NONNEGATIVE_INT = commands.flag(aliases=['o'], default=0)
+
+
+class PlexScheduleFlags(ScheduleFlags, ListControlFlags):
+    pass
 
 
 class PlutoCog(commands.Cog, name='TVChannels'):
@@ -51,6 +58,7 @@ class PlutoCog(commands.Cog, name='TVChannels'):
         self._plex_url = (
             'https://epg.provider.plex.tv/grid/bulk?channelGridKey=63e63d26abacad42ed3d1acd&startDate={}&endDate={}'
         )
+        self._gsn_url = 'https://asv-gsn-proxy.vercel.app/api/gsn/get_show_schedule.json'
 
     async def _get_pluto_sched(self, channel: int, tz: pytz.timezone):
         now = datetime.now(tz=tz)
@@ -241,6 +249,48 @@ class PlutoCog(commands.Cog, name='TVChannels'):
                 ss.append(datetime.strptime(dt, '%Y%m%d%H%M%S %z').astimezone(tz).strftime('%I:%M:%S%p') + f' - {prod}')
             ss = '\n'.join(f'`{s}`' for s in ss)
             await ctx.send(f'>>> {ss}')
+        else:
+            await ctx.send("`Couldn't find listings.`")
+
+    @commands.hybrid_command(aliases=['gsnsched', 'gsn_schedule', 'gsn_sched', 'gs'])
+    async def gsnschedule(self, ctx, *, options: ListControlFlags):
+        """Fetches Wheel-specific listings for GSN over the next roughly two weeks.
+
+        "limit" and "offset" control where the output starts and how long it is (limit=0 for all)."""
+        async with ctx.typing():
+            try:
+                r = await self.bot.asession.get(self._gsn_url)
+                listings = r.json()
+                listings = {
+                    datetime.fromisoformat(d['STARTDATETIME']): (
+                        d['EPISODESERIESTITLE'].startswith('CELEBRITY'),
+                        datetime.fromisoformat(d['ORIGINALAIRDATE']),
+                        d['EPISODECONTRACTCODE'],
+                        d['EPISODENBR'],
+                        d['EPISODENOTES'],
+                    )
+                    for d in listings
+                    if d['EPISODESERIESTITLE'].endswith('WHEEL OF FORTUNE')
+                    and datetime.fromisoformat(d['ENDDATETIME']).astimezone(SCHEDULER_TZ) > datetime.now(SCHEDULER_TZ)
+                }
+            except Exception as e:
+                _log.debug(e)
+                listings = []
+
+        if listings:
+            ss = []
+            l = list(listings.items())
+            for dt, (is_prime, oad, cc, nbr, notes) in l[options.offset : options.limit or len(listings)]:
+                show = 'CWOF' if is_prime else 'WOF'
+                theme = f' ({notes})' if notes else ''
+                number = int(re.match('\d+', nbr).group(0))
+                season = nbr[0] if is_prime else int(re.fullmatch('WOF(\d+)', cc).group(1))
+                ss.append(f'{dt:%b %d, %I:%M%p} - {show} S{season} #{number} ({oad:%m/%d/%Y}){theme}')
+            sss = '\n'.join(f'`{s}`' for s in ss)
+            if len(ss) <= 20:
+                await ctx.send(f'>>> {sss}')
+            else:
+                await send_long_mes(ctx, sss.replace('`', ''))
         else:
             await ctx.send("`Couldn't find listings.`")
 

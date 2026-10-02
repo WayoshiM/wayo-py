@@ -23,7 +23,7 @@ Range = Union[range, Iterable[int]]
 
 _log = logging.getLogger('wayo_log')
 
-CURRENT_SEASON = 43
+CURRENT_SEASON = 44
 COMPENDIUM_NOTES = """- On November 2 1992 (S10, #1796), R1 (VANNA'S PREGNANT) was heavily edited due to Vanna's miscarriage. Despite this editing we know what the puzzle was, so it does remain in the compendium.
 - On November 20 1998 (S16, #2980) and November 10 2003 (S21, #3946), there were clip shows celebrating the 3000th and 4000th show milestones. There are no actual puzzles that day and those dates are omitted entirely.
 - On November 16 2005 (S23, #4338), R1 was edited out of the final cut to Hurricane Katrina. This row is omitted from this version of the compendium entirely, as unlike the PREGNANT puzzle we have no idea what the puzzle was.
@@ -306,7 +306,7 @@ class WheelCompendium:
         try:
             df = pl.read_csv(
                 file.encode() if self._debug else file,
-                dtypes={'EP': pl.UInt16, 'ROUND': pl.Categorical('lexical')},
+                dtypes={'EP': pl.UInt16, 'ROUND': pl.Categorical('lexical'), 'EXTRA': pl.String},
                 truncate_ragged_lines=True,
             ).lazy()
         except pl.exceptions.ComputeError as e:

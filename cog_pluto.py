@@ -39,8 +39,9 @@ class PlutoScheduleFlags(ScheduleFlags):
 
 
 class ListControlFlags(commands.FlagConverter, delimiter='=', case_insensitive=True):
-    limit: NONNEGATIVE_INT = commands.flag(aliases=['l'], default=15)
+    limit: NONNEGATIVE_INT = commands.flag(aliases=['l'], default=10)
     offset: NONNEGATIVE_INT = commands.flag(aliases=['o'], default=0)
+    reverse: bool = commands.flag(aliases=['r'], default=False)
 
 
 class PlexScheduleFlags(ScheduleFlags, ListControlFlags):
@@ -256,7 +257,8 @@ class PlutoCog(commands.Cog, name='TVChannels'):
     async def gsnschedule(self, ctx, *, options: ListControlFlags):
         """Fetches Wheel-specific listings for GSN over the next roughly two weeks.
 
-        "limit" and "offset" control where the output starts and how long it is (limit=0 for all)."""
+        "limit" and "offset" control where the output starts and how long it is (limit=0 for all). "reverse" is also available for latest listings first.
+        """
         async with ctx.typing():
             try:
                 r = await self.bot.asession.get(self._gsn_url)
@@ -280,6 +282,8 @@ class PlutoCog(commands.Cog, name='TVChannels'):
         if listings:
             ss = []
             l = list(listings.items())
+            if options.reverse:
+                l = list(reversed(l))
             for dt, (is_prime, oad, cc, nbr, notes) in l[options.offset : options.limit or len(listings)]:
                 show = 'CWOF' if is_prime else 'WOF'
                 theme = f' ({notes})' if notes else ''

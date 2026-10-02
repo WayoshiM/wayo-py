@@ -264,7 +264,7 @@ class PlutoCog(commands.Cog, name='TVChannels'):
                 listings = {
                     datetime.fromisoformat(d['STARTDATETIME']): (
                         d['EPISODESERIESTITLE'].startswith('CELEBRITY'),
-                        datetime.fromisoformat(d['ORIGINALAIRDATE']),
+                        datetime.fromisoformat(d['ORIGINALAIRDATE']) if 'ORIGINALAIRDATE' in d else None,
                         d['EPISODECONTRACTCODE'],
                         d['EPISODENBR'],
                         d['EPISODENOTES'],
@@ -285,7 +285,8 @@ class PlutoCog(commands.Cog, name='TVChannels'):
                 theme = f' ({notes})' if notes else ''
                 number = int(re.match('\d+', nbr).group(0))
                 season = nbr[0] if is_prime else int(re.fullmatch('WOF(\d+)', cc).group(1))
-                ss.append(f'{dt:%b %d, %I:%M%p} - {show} S{season} #{number} ({oad:%m/%d/%Y}){theme}')
+                oad_str = f'{oad:%m/%d/%Y}' if oad else 'N/A'
+                ss.append(f'{dt:%b %d, %I:%M%p} - {show} S{season} #{number} ({oad_str}){theme}')
             sss = '\n'.join(f'`{s}`' for s in ss)
             if len(ss) <= 20:
                 await ctx.send(f'>>> {sss}')

@@ -39,7 +39,6 @@ ANY_FREQ = frozenset()
 from util import PLAYING_FLAGS, SORT_PROD
 from util_expr import build_flag_expr as has_any_flags
 
-
 _pf_bit_mapping = {pf: len(PLAYING_FLAGS) - 1 - PLAYING_FLAGS.index(pf) for pf in ('^', '?', 'MDG')}
 
 
@@ -377,7 +376,7 @@ class ConflictSheet:
 
         return (
             reduce(
-                lambda g1, g2: g1.join(g2, on=[by, 'PG', 'flag'] if by else ['PG', 'flag'], how='outer').select(
+                lambda g1, g2: g1.join(g2, on=[by, 'PG', 'flag'] if by else ['PG', 'flag'], how='full').select(
                     *coalesce_exprs, cs.matches(r'^PG\d$')
                 ),
                 (
@@ -601,9 +600,9 @@ class ConflictSheet:
         self._reset_caches()
 
     def _reset_caches(self):
-        self.endpoint_sub.cache_clear(self)
-        self.concurrence_query.cache_clear(self)
-        self.slot_table.cache_clear(self)
+        self.endpoint_sub.cache_clear()
+        self.concurrence_query.cache_clear()
+        self.slot_table.cache_clear()
 
     def initialize(self, fn='Price_is_Right_Frequency.xlsx'):
         self._df_dict.clear()

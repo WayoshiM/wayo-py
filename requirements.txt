@@ -13,7 +13,7 @@ python-dateutil
 apscheduler
 orjson
 aiofile
-polars
+polars==1.44.2
 pyarrow
 openpyxl
 xlsx2csv

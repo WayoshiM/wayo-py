@@ -585,7 +585,7 @@ def build_puzzle_search_expr(options):
                     raise ValueError(f'Malformed letter string (must be all A-Z and all unique): {letters}')
 
                 base_expr = pl.col('PUZZLE').str.extract_all('[A-Z]')
-                if 'U' in col:
+                if 'UNIQUE' in col or col.endswith('U'):
                     base_expr = base_expr.list.unique()
                     extra = ' unique'
                 else:

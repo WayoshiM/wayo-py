@@ -180,14 +180,14 @@ class WheelCompendium:
                         self.dfs['syndicated']
                         .filter(f, pl.col('RD').cast(str).str.find(r'BR\d?').is_not_null())
                         .select('S', 'DATE', 'EP', 'E/S', 'PUZZLE', 'CATEGORY', '_lc')
-                        .join(cdf, on='EP', how='outer')
+                        .join(cdf, on='EP', how='full')
                     )
                     if k == 'syndicated'
                     else (
                         self.dfs['primetime']
                         .filter(RD='BR')
                         .select('DATE', 'EP', 'HH', 'PUZZLE', 'CATEGORY', '_lc')
-                        .join(cdf, on=['EP', 'HH'], how='outer')
+                        .join(cdf, on=['EP', 'HH'], how='full')
                     )
                 )
 
@@ -248,7 +248,7 @@ class WheelCompendium:
             .otherwise(pl.when(pl.col('S') == CURRENT_SEASON).then(pl.col('COV')).otherwise(pl.lit(194)))
             .alias('MAX')
         )
-        self.calc_coverage.cache_clear(self)
+        self.calc_coverage.cache_clear()
 
     @cachedmethod(_CACHE_GETTER, key=partial(hashkey, 'calc_cov'))
     def calc_coverage(self, seasons, doRange: bool = False):
@@ -306,7 +306,7 @@ class WheelCompendium:
         try:
             df = pl.read_csv(
                 file.encode() if self._debug else file,
-                dtypes={'EP': pl.UInt16, 'ROUND': pl.Categorical('lexical'), 'EXTRA': pl.String},
+                schema_overrides={'EP': pl.UInt16, 'ROUND': pl.Categorical('lexical'), 'EXTRA': pl.String},
                 truncate_ragged_lines=True,
             ).lazy()
         except pl.exceptions.ComputeError as e:

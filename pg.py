@@ -169,7 +169,7 @@ class PG(enum.Enum):
         'Markers',
     )
     MakeYourMove = ('Make Your Move', ((18, SI.inf),), 'Move', 'Movey', 'MYM')
-    MasterKey = ('Master Key', ((11, SI.inf),), 'Key')
+    MasterKey = ('Master Key', ((11, SI.inf),), 'Key', 'Master')
     MoneyGame = (
         'Money Game',
         ((1, SI.inf),),

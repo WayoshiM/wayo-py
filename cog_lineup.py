@@ -2021,7 +2021,7 @@ class LineupCog(commands.Cog, name='TPIRLineups'):
                 )
 
                 result_df = (
-                    current.join(prior, on='PG', how='outer')
+                    current.join(prior, on='PG', how='full')
                     .with_columns(pl.coalesce('PG', 'PG_right').alias('PG'))
                     .drop('PG_right')
                     .fill_null(strategy='zero')
